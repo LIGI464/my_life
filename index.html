@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#fff3ea">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Зимняя почта · от лучика</title>
+  <meta name="description" content="Зимнее письмо с маленьким замочком.">
+  <link rel="icon" href="./assets/favicon.png" type="image/png">
+  <link rel="preload" href="./assets/pixels.woff" as="font" type="font/woff" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./audio.js" defer></script>
+  <script src="./quest.js" defer></script>
+</head>
+<body>
+  <div class="postcard" id="postcard" data-view="welcome">
+    <header class="posthead">
+      <div class="masthead">
+        <div class="post-name"><i class="sticker" data-tile="0" aria-hidden="true"></i><span>Зимняя почта</span></div>
+        <button class="sound" id="sound" type="button" aria-label="Включить музыку" aria-pressed="false">
+          <span class="equalizer" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="sound-text">Звук</span>
+        </button>
+      </div>
+      <div class="valley">
+        <div class="sky-marks" aria-hidden="true"><b>✦</b><b>✧</b><b>✧</b><b>✦</b></div>
+        <div class="floating-lock">
+          <div class="lock" id="lock" role="img" aria-label="Замочек закрыт. Открыто цифр: 0 из 3">
+            <img class="shackle" src="./assets/shackle.png" alt="" draggable="false">
+            <img class="heart-body" src="./assets/heart-lock.png" alt="" draggable="false">
+            <div class="wheels" aria-hidden="true">
+              <span class="wheel"><span class="reel"><b>?</b></span></span>
+              <span class="wheel"><span class="reel"><b>?</b></span></span>
+              <span class="wheel"><span class="reel"><b>?</b></span></span>
+            </div>
+          </div>
+        </div>
+        <div class="snow" id="snow" aria-hidden="true"></div>
+      </div>
+    </header>
+    <main id="page" class="paper">
+      <section class="welcome screen" aria-labelledby="welcome-title">
+        <div class="letter-flourish" aria-hidden="true"><i></i><span>♥</span><i></i></div>
+        <h1 id="welcome-title">Привет,<br><em>солнышко!</em></h1>
+        <p class="welcome-copy">Я спрятал код от твоего подарка<br class="wide-break"> в шести вопросах про нас. Поиграем?</p>
+        <div class="sign-mount">
+          <button id="start" class="sign" type="button">
+            <span class="ropes" aria-hidden="true"><i></i><i></i></span>
+            <span class="sign-face"><i class="sign-snow" aria-hidden="true"></i><span>хочу получить код</span></span>
+          </button>
+        </div>
+        <footer class="letter-footer">
+          <span class="signature"><span aria-hidden="true">♡</span> от лучика</span>
+          <button class="postmark" id="stamp" type="button" aria-label="Посмотреть, что за кадр № 67">
+            <span class="post-lines" aria-hidden="true"></span><span class="stamp-paper" aria-hidden="true"><i class="sticker" data-tile="6"></i><b>67</b></span>
+          </button>
+        </footer>
+        <p class="stamp-secret" id="stamp-secret" role="status" hidden>Кадр №67. Солнечно. Ещё вернёмся ♡</p>
+      </section>
+    </main>
+    <span class="sr-only" aria-live="polite" id="announcement"></span>
+    <noscript>Включи JavaScript, чтобы открыть замочек.</noscript>
+  </div>
+  <dialog class="love-note" id="love-note" aria-labelledby="love-title">
+    <div class="kiss-fly" aria-hidden="true"><i class="sticker" data-tile="7"></i></div>
+    <div class="letter-flourish" aria-hidden="true"><i></i><span>♥</span><i></i></div>
+    <h2 id="love-title">Люблю тебя!</h2>
+    <button id="kiss-next" class="snow-button primary" type="button">Дальше</button>
+  </dialog>
+</body>
+</html>
