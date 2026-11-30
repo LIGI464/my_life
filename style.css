@@ -252,7 +252,7 @@ h1 em { font-weight:normal; color:#a64b67; }
 .player { padding:10px 5px 0; transform:rotate(.1deg); }
 .track { display:flex;align-items:center;justify-content:space-between; }.track h2 { font:italic 1.5rem/1.1 var(--serif);color:#573846; }.artist { font: .86rem/1.6 var(--mono);color:#805e6c; }
 .track .equalizer { color:#b66081;margin:0 4px; }.track .equalizer i { width:3px; }
-.seek { display:block;width:100%;height:28px;padding:0;margin:0;accent-color:#b35d7c;touch-action:pan-y; }
+.seek { display:block;width:100%;height:40px;padding:0;margin:0;accent-color:#b35d7c;touch-action:none;cursor:pointer; }
 .times { display:flex;justify-content:space-between;font: .76rem var(--mono);color:#7f626d; margin-top:-2px; }
 .transport { display:flex;justify-content:center; }
 .play { width:44px;height:44px;display:grid;place-items:center;background:none; }

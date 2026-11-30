@@ -11,6 +11,13 @@ class WinterPlayer {
     this.graph = null;
     this.frames = new Map();
     this.tail = 0;
+    this.preparingFinale = false;
+    this.seekSource = null;
+    this.seekRequest = null;
+    this.finale.addEventListener("loadedmetadata", () => this.applyPendingSeek());
+    this.finale.addEventListener("seeked", () => {
+      if (this.seekRequest?.issued && !this.finale.seeking) this.seekRequest = null;
+    });
     for (const audio of [this.ambient, this.finale]) {
       audio.preload = "none";
       audio.setAttribute("playsinline", "");
@@ -22,7 +29,7 @@ class WinterPlayer {
 
   unlockAudio() {
     const AudioEngine = window.AudioContext || window.webkitAudioContext;
-    if (!this.graph && AudioEngine) {
+    if (!this.graph && AudioEngine && location.protocol !== "file:") {
       try {
         const context = new AudioEngine();
         this.graph = { context };
@@ -85,6 +92,7 @@ class WinterPlayer {
 
   startAmbient() {
     if (this.phase === "finale") return;
+    this.prepareFinale();
     this.phase = "ambient";
     if (!this.enabled || !this.ambient.paused) return;
     this.unlockAudio();
@@ -93,9 +101,63 @@ class WinterPlayer {
     this.level("ambient", 0.72, 1.2);
   }
 
-  prepareFinale() {
-    this.finale.preload = "metadata";
-    if (!this.finale.readyState && this.finale.networkState !== 2) this.finale.load();
+  async prepareFinale() {
+    if (this.preparingFinale) return;
+    this.preparingFinale = true;
+    const audio = this.finale;
+    let source = audio.src;
+    // A complete local copy supports random access even on static servers
+    // that return the entire MP3 for HTTP byte-range requests.
+    if (location.protocol !== "file:" && window.fetch && URL.createObjectURL) {
+      try {
+        const response = await fetch(source);
+        if (response.ok) {
+          const bytes = await response.arrayBuffer();
+          if (bytes.byteLength) source = URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" }));
+        }
+      } catch {
+        // The original media URL is also usable offline or with a cached file.
+      }
+    }
+    this.seekSource = source;
+    audio.preload = "metadata";
+    if (this.pendingSeek !== null) {
+      this.applyPendingSeek();
+    } else if (audio.paused && !audio.currentTime && audio.src !== source) {
+      audio.src = source;
+    }
+    if (!audio.readyState && audio.paused && audio.networkState !== 2) audio.load();
+    this.onChange();
+  }
+
+  get pendingSeek() {
+    return this.seekRequest?.position ?? null;
+  }
+
+  seekFinale(seconds) {
+    this.seekRequest = { position: seconds, issued: false };
+    this.applyPendingSeek();
+    this.onChange();
+  }
+
+  applyPendingSeek() {
+    const audio = this.finale;
+    const request = this.seekRequest;
+    if (!request || request.issued || !this.seekSource) return;
+    if (audio.src !== this.seekSource) {
+      // If playback began before the download finished, switch on the user's
+      // next seek, preserving play/pause. Metadata will apply the latest target.
+      const playing = !audio.paused && !audio.ended;
+      audio.src = this.seekSource;
+      if (playing) this.play("finale");
+      else audio.load();
+      return;
+    }
+    if (!audio.readyState) return;
+    if (Number.isFinite(audio.duration)) request.position = Math.min(request.position, audio.duration);
+    request.issued = true;
+    audio.currentTime = request.position;
+    if (!audio.seeking && Math.abs(audio.currentTime - request.position) < 0.001) this.seekRequest = null;
   }
 
   startFinale() {
@@ -131,7 +193,7 @@ class WinterPlayer {
       else {
         this.phase = "finale";
         this.unlockAudio();
-        if (this.finale.ended) this.finale.currentTime = 0;
+        if (this.finale.ended && this.pendingSeek === null) this.finale.currentTime = 0;
         this.level("finale", 0);
         this.play("finale");
         this.level("finale", 0.8, 0.45);
@@ -142,6 +204,7 @@ class WinterPlayer {
 
   reset() {
     clearTimeout(this.tail);
+    this.seekRequest = null;
     for (const name of ["ambient", "finale"]) {
       this[name].pause();
       this.level(name, 0);

@@ -46,7 +46,9 @@
     violet: "Поцелуй в фиолетовом свете", together: "Наше домашнее селфи", hug: "Дурачимся и обнимаемся"
   };
   const songInPoint = 40;
-  const lyricCue = { start: 67, end: 72 };
+  // Times on the original recording. The second chorus repeats 40.421s later.
+  const lyricStarts = [67, 107.42];
+  const lyricDuration = 5;
   const $ = (selector, root = document) => root.querySelector(selector);
   const card = $("#postcard");
   const page = $("#page");
@@ -66,6 +68,7 @@
   let busy = false;
   let secretTimer = 0;
   let lyricFrame = 0;
+  let scrubPosition = null;
 
   function make(tag, className, text) {
     const el = document.createElement(tag);
@@ -348,14 +351,17 @@
     return Math.floor(whole / 60) + ":" + String(whole % 60).padStart(2, "0");
   }
 
-  // Use the song clock for both the dissolve and the tremble, including on seek.
+  // Only the settled media clock drives the artwork. Slider previews are silent.
   function syncLyric() {
     const words = $(".lyric-words", page);
     if (!words) return;
     const audio = player.finale;
-    const elapsed = songInPoint + audio.currentTime - lyricCue.start;
-    const duration = lyricCue.end - lyricCue.start;
-    const visible = player.phase === "finale" && elapsed >= 0 && elapsed < duration;
+    const songTime = songInPoint + audio.currentTime;
+    const settled = player.phase === "finale" && scrubPosition === null
+      && player.pendingSeek === null && !audio.seeking && !audio.ended;
+    const cue = settled ? lyricStarts.find(start => songTime >= start - 0.65 && songTime < start + lyricDuration) : undefined;
+    const elapsed = cue === undefined ? -1 : songTime - cue;
+    const visible = elapsed >= 0;
     if (visible !== card.classList.contains("at-lyric")) {
       words.hidden = !visible;
       card.classList.toggle("at-lyric", visible);
@@ -369,15 +375,14 @@
       }
     }
     if (visible) {
-      const edge = Math.min(1, elapsed / 0.75, (duration - elapsed) / 0.85);
+      const edge = audio.paused ? 1 : Math.min(1, elapsed / 0.75, (lyricDuration - elapsed) / 0.85);
       const mix = edge * edge * (3 - 2 * edge);
-      const tremble = motion.matches || audio.paused || audio.seeking ? 0 : mix * (0.65 + 0.35 * Math.cos(elapsed * 5));
+      const tremble = motion.matches || audio.paused ? 0 : mix * (0.65 + 0.35 * Math.cos(elapsed * 5));
       card.style.setProperty("--lyric-mix", mix.toFixed(4));
       card.style.setProperty("--shake-x", (3.4 * tremble * Math.sin(elapsed * 17)).toFixed(2) + "px");
       card.style.setProperty("--shake-y", (1.8 * tremble * Math.sin(elapsed * 14)).toFixed(2) + "px");
     }
-    const followClock = player.phase === "finale" && !audio.paused && !audio.ended
-      && !document.hidden && elapsed >= -0.65 && elapsed < duration;
+    const followClock = cue !== undefined && !audio.paused && !document.hidden;
     if (followClock && !lyricFrame) {
       lyricFrame = requestAnimationFrame(() => { lyricFrame = 0; syncLyric(); });
     } else if (!followClock && lyricFrame) {
@@ -398,13 +403,82 @@
     $("#play-track").setAttribute("aria-label", playing ? "Приостановить «Холод»" : "Слушать «Холод»");
     const length = Number.isFinite(active.duration) ? active.duration : 83.87;
     const slider = $("#seek");
-    slider.max = String(length);
-    slider.value = String(active.currentTime || 0);
-    slider.setAttribute("aria-valuetext", clock(songInPoint + active.currentTime) + " из " + clock(songInPoint + length));
-    $("#now").textContent = clock(songInPoint + active.currentTime);
+    const max = String(Math.ceil(length * 10) / 10);
+    if (scrubPosition === null && slider.max !== max) slider.max = max;
+    const position = scrubPosition ?? player.pendingSeek ?? (active.seeking ? slider.valueAsNumber : active.currentTime);
+    if (scrubPosition === null && !active.seeking) slider.value = String(position);
+    slider.setAttribute("aria-valuetext", clock(songInPoint + position) + " из " + clock(songInPoint + length));
+    $("#now").textContent = clock(songInPoint + position);
     $("#length").textContent = clock(songInPoint + length);
     $("#music-error").hidden = !active.error;
     syncLyric();
+  }
+
+  function bindSeek(slider) {
+    let pointer = null;
+    let key = null;
+    let releaseTimer = 0;
+    const rangeKeys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"];
+
+    function preview() {
+      clearTimeout(releaseTimer);
+      scrubPosition = slider.valueAsNumber;
+      updatePlayer();
+    }
+
+    function commitOnRelease() {
+      if (pointer !== null || key !== null) return;
+      clearTimeout(releaseTimer);
+      // Browsers dispatch the final range change on either side of pointerup.
+      releaseTimer = setTimeout(() => {
+        if (scrubPosition === null || !slider.isConnected) return;
+        const target = scrubPosition;
+        scrubPosition = null;
+        player.seekFinale(target);
+      }, 0);
+    }
+
+    function cancel() {
+      clearTimeout(releaseTimer);
+      pointer = null;
+      key = null;
+      scrubPosition = null;
+      updatePlayer();
+    }
+
+    slider.addEventListener("pointerdown", event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      pointer = event.pointerId;
+      slider.setPointerCapture?.(pointer);
+      preview();
+    });
+    slider.addEventListener("pointerup", event => {
+      if (event.pointerId !== pointer) return;
+      pointer = null;
+      commitOnRelease();
+    });
+    for (const eventName of ["pointercancel", "lostpointercapture"]) {
+      slider.addEventListener(eventName, event => { if (event.pointerId === pointer) cancel(); });
+    }
+    slider.addEventListener("keydown", event => {
+      if (!rangeKeys.includes(event.key)) return;
+      key = event.key;
+      preview();
+    });
+    slider.addEventListener("keyup", event => {
+      if (event.key !== key) return;
+      key = null;
+      commitOnRelease();
+    });
+    slider.addEventListener("blur", () => { if (pointer !== null || key !== null) cancel(); });
+    for (const eventName of ["input", "change"]) {
+      slider.addEventListener(eventName, () => {
+        const current = player.pendingSeek ?? player.finale.currentTime;
+        if (eventName === "change" && scrubPosition === null && Math.abs(slider.valueAsNumber - current) < 0.06) return;
+        preview();
+        commitOnRelease();
+      });
+    }
   }
 
   function showFinale(entering = false) {
@@ -421,18 +495,14 @@
     $(".replay", screen).addEventListener("click", () => {
       if (busy) return;
       try { sessionStorage.removeItem(progressKey); } catch {}
+      scrubPosition = null;
       player.reset();
       announcement.textContent = "";
       welcome();
     });
     page.replaceChildren(screen);
     $("#play-track").addEventListener("click", () => player.toggle(true));
-    $("#seek").addEventListener("input", event => {
-      if (Number.isFinite(player.finale.duration)) {
-        player.finale.currentTime = Number(event.target.value);
-        updatePlayer();
-      }
-    });
+    bindSeek($("#seek"));
     updatePlayer();
     if (entering) window.scrollTo(0, 0);
     else focusTop($("#final-title"));
@@ -503,7 +573,7 @@
     if (card.dataset.view === "quiz" && player.phase === "idle" && !sound.contains(event.target)) player.startAmbient();
   }, true);
   document.addEventListener("pointerdown", event => {
-    if (motion.matches || !event.isPrimary || !kiss.hidden) return;
+    if (motion.matches || !event.isPrimary || !kiss.hidden || event.target.id === "seek") return;
     const heart = make("i", "tap-heart", "♥");
     heart.setAttribute("aria-hidden", "true");
     heart.style.setProperty("--x", event.clientX + "px");
