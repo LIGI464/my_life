@@ -4,7 +4,7 @@ class WinterPlayer {
   constructor(onChange) {
     this.onChange = onChange;
     this.ambient = new Audio("./assets/winter.mp3");
-    this.finale = new Audio("./assets/holod.mp3");
+    this.finale = new Audio("./assets/holod.mp3?from=40");
     this.ambient.loop = true;
     this.phase = "idle";
     this.enabled = true;
@@ -14,7 +14,7 @@ class WinterPlayer {
     for (const audio of [this.ambient, this.finale]) {
       audio.preload = "none";
       audio.setAttribute("playsinline", "");
-      for (const event of ["play", "playing", "pause", "ended", "error", "timeupdate", "loadedmetadata"]) {
+      for (const event of ["play", "playing", "pause", "ended", "error", "timeupdate", "loadedmetadata", "seeking", "seeked"]) {
         audio.addEventListener(event, () => this.onChange());
       }
     }
@@ -42,7 +42,7 @@ class WinterPlayer {
     }
   }
 
-  level(name, target, seconds = 0) {
+  level(name, target, seconds = 0, curve = null) {
     const param = this.graph?.[name];
     if (param) {
       const now = this.graph.context.currentTime;
@@ -53,8 +53,14 @@ class WinterPlayer {
         param.cancelScheduledValues(now);
         param.setValueAtTime(previous, now);
       }
-      if (seconds) param.linearRampToValueAtTime(target, now + seconds);
-      else param.setValueAtTime(target, now);
+      if (!seconds) param.setValueAtTime(target, now);
+      else if (!curve) param.linearRampToValueAtTime(target, now + seconds);
+      else {
+        for (let step = 1; step <= 24; step++) {
+          const part = step / 24;
+          param.linearRampToValueAtTime(previous + (target - previous) * curve(part), now + seconds * part);
+        }
+      }
       return;
     }
     const audio = this[name];
@@ -64,7 +70,7 @@ class WinterPlayer {
     const start = performance.now();
     const tick = (now) => {
       const part = Math.min(1, (now - start) / (seconds * 1000));
-      audio.volume = initial + (target - initial) * part;
+      audio.volume = initial + (target - initial) * (curve ? curve(part) : part);
       if (part < 1) this.frames.set(name, requestAnimationFrame(tick));
     };
     this.frames.set(name, requestAnimationFrame(tick));
@@ -96,13 +102,14 @@ class WinterPlayer {
     this.phase = "finale";
     if (this.enabled) {
       this.unlockAudio();
-      this.level("finale", 0);
+      const smooth = t => t * t * (3 - 2 * t);
+      this.level("finale", 0.004);
       this.play("finale");
-      this.level("finale", 0.8, 5.5);
-      this.level("ambient", 0, 5.5);
+      this.level("finale", 0.8, 8, t => smooth(Math.max(0, (t - 0.15) / 0.85)) ** 1.35);
+      this.level("ambient", 0, 5.2, smooth);
     }
     clearTimeout(this.tail);
-    this.tail = setTimeout(() => this.ambient.pause(), 5650);
+    this.tail = setTimeout(() => this.ambient.pause(), 5300);
     this.onChange();
   }
 

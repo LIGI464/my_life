@@ -44,9 +44,14 @@
         <h1 id="welcome-title">Привет,<br><em>солнышко!</em></h1>
         <p class="welcome-copy">Я спрятал код от твоего подарка<br class="wide-break"> в шести вопросах про нас. Поиграем?</p>
         <div class="sign-mount">
-          <button id="start" class="sign" type="button">
+          <button id="start" class="sign" type="button" aria-label="хочу получить код &lt;3">
             <span class="ropes" aria-hidden="true"><i></i><i></i></span>
-            <span class="sign-face"><i class="sign-snow" aria-hidden="true"></i><span>хочу получить код</span></span>
+            <span class="sign-face" aria-hidden="true">
+              <i class="sign-snow"></i>
+              <i class="plank-rule"></i>
+              <span class="sign-copy"><span>хочу получить</span><span>код <b>&lt;3</b></span></span>
+              <i class="plank-rule"></i>
+            </span>
           </button>
         </div>
         <footer class="letter-footer">
@@ -61,11 +66,37 @@
     <span class="sr-only" aria-live="polite" id="announcement"></span>
     <noscript>Включи JavaScript, чтобы открыть замочек.</noscript>
   </div>
-  <dialog class="love-note" id="love-note" aria-labelledby="love-title">
-    <div class="kiss-fly" aria-hidden="true"><i class="sticker" data-tile="7"></i></div>
-    <div class="letter-flourish" aria-hidden="true"><i></i><span>♥</span><i></i></div>
-    <h2 id="love-title">Люблю тебя!</h2>
-    <button id="kiss-next" class="snow-button primary" type="button">Дальше</button>
-  </dialog>
+  <div class="kiss-layer" id="kiss-layer" hidden>
+    <div class="glass-ripple" aria-hidden="true"></div>
+    <img class="glass-kiss" src="./assets/kiss-print.png" width="132" height="76" alt="">
+    <p class="kiss-message" role="status">Люблю тебя!</p>
+  </div>
+  <template id="finale-template">
+    <section class="finale screen" aria-labelledby="final-title">
+      <div class="final-keepsake">
+        <h1 class="code-label" id="final-title" tabindex="-1">Код от твоего замочка</h1>
+        <div class="final-lock-slot"></div>
+        <figure class="polaroid">
+          <div class="photo-window">
+            <img class="portrait" src="./assets/polaroid.webp" width="960" height="1280" alt="Мы смеёмся вдвоём на солнечной осенней улице">
+            <p class="lyric-words" hidden><span>Моё солнце,</span> <span>я люблю</span> <em>тебя</em></p>
+          </div>
+          <figcaption class="player" id="music-player">
+            <div class="track">
+              <div><h2>Холод</h2><p class="artist">shadowraze</p></div>
+              <span class="equalizer" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            </div>
+            <input class="seek" id="seek" type="range" min="0" step="0.1" value="0" aria-label="Позиция в треке Холод">
+            <div class="times" aria-hidden="true"><span id="now"></span><span id="length"></span></div>
+            <div class="transport">
+              <button class="play" id="play-track" type="button" aria-label="Слушать «Холод»"><i class="play-icon" aria-hidden="true"></i></button>
+            </div>
+            <p id="music-error" role="status" hidden>Музыка не загрузилась. Тыкни на воспроизведение ещё раз.</p>
+          </figcaption>
+        </figure>
+      </div>
+      <footer class="restart-footer"><button class="replay" type="button">Сбросить ответы</button></footer>
+    </section>
+  </template>
 </body>
 </html>

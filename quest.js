@@ -5,42 +5,56 @@
     {
       title: "Помнишь ту зиму, когда я тебя уронил?",
       context: "Мне тогда было так хорошо с тобой. В каком году это было?",
-      placeholder: "Мне кажется, это был…", label: "Твой ответ про ту зиму", tile: 1
+      placeholder: "Мне кажется, это был…", label: "Твой ответ про ту зиму", tile: 1,
+      photos: ["in-arms", "walk"]
     },
     {
       title: "Помнишь нашу первую встречу после моря?",
       context: "Ай, как же я хотел тебя обнять. С тех пор прошёл почти год. В какой кофте я тогда был?",
-      placeholder: "Ты был в кофте…", label: "Твой ответ про кофту", tile: 2
+      placeholder: "Ты был в кофте…", label: "Твой ответ про кофту", tile: 2,
+      photos: ["glasses", "hands"]
     },
     {
       title: "А какие у тебя есть ласковые словечки для меня?",
       context: "Если и вправду хочешь открыть замочек, напиши десять разных. Я уже таю ♡",
-      placeholder: "Лучик, …", label: "Твои ласковые словечки", multiline: true, tile: 3
+      placeholder: "Лучик, …", label: "Твои ласковые словечки", multiline: true, tile: 3,
+      photos: ["hairclip", "pigtails"]
     },
     {
       title: "Что меня сшибает с ног при виде тебя?",
       choices: ["Глазки тигрицы", "Фигурка", "Улыбочка"],
-      secret: "Всё, что в тебе есть", tile: 4
+      secret: "Всё, что в тебе есть", tile: 4, photos: ["glasses", "violet"]
     },
     {
       title: "Какой год стал для нас самым незабываемым?",
-      choices: ["2025?", "2026?"], secret: "Каждый день с тобой незабываем", tile: 5
+      choices: ["2025?", "2026?"], secret: "Каждый день с тобой незабываем", tile: 5,
+      photos: ["walk", "together"]
     },
     {
       title: "Ты меня любишь?",
       context: "Думаю, ты уже догадалась, что код — это день и месяц твоего рождения. Но всё же…",
-      choices: ["Да, лучик мой", "Да, котёнок мой", "Да, любовь моя"], tile: 6
+      choices: ["Да, лучик мой", "Да, котёнок мой", "Да, любовь моя"], tile: 6,
+      photos: ["hands", "hug"]
     }
   ];
   const code = "247";
   const progressKey = "winter-letter-v1";
-  const songInPoint = 64;
+  const memoryAlts = {
+    "in-arms": "На осенней прогулке, на руках", walk: "Вдвоём у столба с числом 67",
+    glasses: "Мы в очках, голова к голове", hands: "Складываем сердечко ладонями",
+    hairclip: "Вместе, с розовой заколкой", pigtails: "Наши смешные хвостики",
+    violet: "Поцелуй в фиолетовом свете", together: "Наше домашнее селфи", hug: "Дурачимся и обнимаемся"
+  };
+  const songInPoint = 40;
+  const lyricCue = { start: 67, end: 72 };
   const $ = (selector, root = document) => root.querySelector(selector);
   const card = $("#postcard");
   const page = $("#page");
   const lock = $("#lock");
+  const lockHolder = lock.parentElement;
+  const valley = $(".valley");
   const wheels = [...lock.querySelectorAll(".wheel")];
-  const note = $("#love-note");
+  const kiss = $("#kiss-layer");
   const sound = $("#sound");
   const announcement = $("#announcement");
   const welcomeOriginal = page.firstElementChild.cloneNode(true);
@@ -51,6 +65,7 @@
   let completed = 0;
   let busy = false;
   let secretTimer = 0;
+  let lyricFrame = 0;
 
   function make(tag, className, text) {
     const el = document.createElement(tag);
@@ -74,8 +89,15 @@
     for (const part of text.split(/(\s+)/u)) {
       if (!part.trim()) { drawing.append(part); continue; }
       const word = make("span", "word");
+      let snowAt = 0;
       for (const char of part) {
         const letter = make("span", "char", char);
+        if (snowAt <= 0 && /[абвгдежзиклмнопрстухчшщэюяё]/iu.test(char)) {
+          letter.classList.add("snow-letter");
+          if (char === char.toUpperCase() || /[бйё]/u.test(char)) letter.classList.add("tall-letter");
+          snowAt = 4;
+        }
+        snowAt--;
         letter.style.setProperty("--delay", Math.min(index++ * 13, 780) + "ms");
         word.append(letter);
       }
@@ -118,7 +140,7 @@
     wheel.classList.toggle("lit", lit);
   }
 
-  async function roll(index) {
+  async function roll(index, duration = 740) {
     const target = code[index];
     const reel = $(".reel", wheels[index]);
     if (!motion.matches) {
@@ -127,9 +149,9 @@
       reel.style.transform = "translateY(0)";
       reel.replaceChildren(...digits.map(digit => make("b", "", digit)));
       reel.getBoundingClientRect();
-      reel.style.transition = "transform 740ms cubic-bezier(.2,.72,.2,1)";
+      reel.style.transition = "transform " + duration + "ms cubic-bezier(.2,.72,.2,1)";
       reel.style.transform = "translateY(-" + (digits.length - 1) * 100 + "%)";
-      await wait(755);
+      await wait(duration + 16);
     }
     setWheel(index, target, true);
     updateLock();
@@ -146,6 +168,12 @@
     clearTimeout(secretTimer);
     completed = 0;
     busy = false;
+    valley.insertBefore(lockHolder, $("#snow"));
+    valley.classList.remove("scene-zoom");
+    document.documentElement.classList.remove("in-flight");
+    lockHolder.style.removeProperty("transform");
+    card.classList.remove("at-lyric", "leaving-quiz", "lock-focus");
+    delete card.dataset.ending;
     card.dataset.view = "welcome";
     page.replaceChildren(welcomeOriginal.cloneNode(true));
     restoreWheels();
@@ -190,6 +218,18 @@
     if (question.context) screen.append(make("p", "context", question.context));
     if (question.choices) buildChoices(screen, question, index);
     else buildTextForm(screen, question, index);
+    const album = make("div", "memory-pair");
+    for (const key of question.photos) {
+      const print = make("div", "memory-print");
+      const image = make("img");
+      image.src = "./assets/memories/" + key + ".webp";
+      image.alt = memoryAlts[key];
+      image.loading = "lazy";
+      image.decoding = "async";
+      print.append(image);
+      album.append(print);
+    }
+    screen.append(album);
     const footer = make("div", "question-foot", "от лучика ");
     footer.append(make("span", "", "♡"));
     screen.append(footer);
@@ -248,7 +288,7 @@
       list.append(space);
       secretTimer = setTimeout(() => {
         if (!busy && completed === index && screen.isConnected) extra.hidden = false;
-      }, 2100);
+      }, 2600);
     }
     screen.append(list);
   }
@@ -262,42 +302,88 @@
     completed += 1;
     save(completed === 4);
     shake();
-    if (completed === 6) player.startFinale();
+    if (completed === 6) {
+      player.startFinale();
+      card.classList.add("leaving-quiz");
+      await beat(180);
+      await flyIntoFinale();
+      return;
+    }
+    card.classList.add("lock-focus");
     if (completed === 5) {
       const reply = make("p", "year-reply", "Каждый день с тобой незабываем ♡");
       reply.setAttribute("role", "status");
       $(".choice-list").replaceWith(reply);
     }
     if (completed % 2 === 0) {
-      await beat(135);
+      await beat(220);
       await roll(completed / 2 - 1);
     } else {
-      await beat(completed === 5 ? 1350 : 540);
+      await beat(650);
     }
-    if (completed === 4) { showKiss(); return; }
-    if (completed === 6) {
-      updateLock(true);
-      announcement.textContent = "Замочек открылся!";
-      await beat(690);
-      showFinale();
-      return;
-    }
-    renderQuestion();
+    card.classList.remove("lock-focus");
+    await beat(completed === 5 ? 710 : 360);
+    if (completed === 4) showKiss();
+    else renderQuestion();
   }
 
-  function showKiss() {
+  async function showKiss() {
+    if (!kiss.hidden) return;
     busy = true;
-    if (!note.open) note.showModal();
-    $("#kiss-next").focus({ preventScroll: true });
+    const duration = motion.matches ? 2800 : 4600;
+    card.classList.add("kiss-still");
+    card.inert = true;
+    kiss.style.setProperty("--kiss-length", duration + "ms");
+    kiss.hidden = false;
+    await wait(duration);
+    kiss.hidden = true;
+    card.inert = false;
+    card.classList.remove("kiss-still");
+    save();
+    renderQuestion();
   }
-  note.addEventListener("close", () => {
-    if (completed === 4 && card.dataset.view === "quiz") { save(); renderQuestion(); }
-  });
-  $("#kiss-next").addEventListener("click", () => note.close());
 
   function clock(seconds) {
     const whole = Math.max(0, Math.floor(seconds));
     return Math.floor(whole / 60) + ":" + String(whole % 60).padStart(2, "0");
+  }
+
+  // Use the song clock for both the dissolve and the tremble, including on seek.
+  function syncLyric() {
+    const words = $(".lyric-words", page);
+    if (!words) return;
+    const audio = player.finale;
+    const elapsed = songInPoint + audio.currentTime - lyricCue.start;
+    const duration = lyricCue.end - lyricCue.start;
+    const visible = player.phase === "finale" && elapsed >= 0 && elapsed < duration;
+    if (visible !== card.classList.contains("at-lyric")) {
+      words.hidden = !visible;
+      card.classList.toggle("at-lyric", visible);
+      $(".portrait", page).setAttribute("aria-hidden", String(visible));
+      if (visible) announcement.textContent = "Моё солнце, я люблю тебя";
+      else {
+        announcement.textContent = "";
+        card.style.removeProperty("--lyric-mix");
+        card.style.removeProperty("--shake-x");
+        card.style.removeProperty("--shake-y");
+      }
+    }
+    if (visible) {
+      const edge = Math.min(1, elapsed / 0.75, (duration - elapsed) / 0.85);
+      const mix = edge * edge * (3 - 2 * edge);
+      const tremble = motion.matches || audio.paused || audio.seeking ? 0 : mix * (0.65 + 0.35 * Math.cos(elapsed * 5));
+      card.style.setProperty("--lyric-mix", mix.toFixed(4));
+      card.style.setProperty("--shake-x", (3.4 * tremble * Math.sin(elapsed * 17)).toFixed(2) + "px");
+      card.style.setProperty("--shake-y", (1.8 * tremble * Math.sin(elapsed * 14)).toFixed(2) + "px");
+    }
+    const followClock = player.phase === "finale" && !audio.paused && !audio.ended
+      && !document.hidden && elapsed >= -0.65 && elapsed < duration;
+    if (followClock && !lyricFrame) {
+      lyricFrame = requestAnimationFrame(() => { lyricFrame = 0; syncLyric(); });
+    } else if (!followClock && lyricFrame) {
+      cancelAnimationFrame(lyricFrame);
+      lyricFrame = 0;
+    }
   }
 
   function updatePlayer() {
@@ -310,7 +396,7 @@
     if (!playerView) return;
     playerView.classList.toggle("playing", playing);
     $("#play-track").setAttribute("aria-label", playing ? "Приостановить «Холод»" : "Слушать «Холод»");
-    const length = Number.isFinite(active.duration) ? active.duration : 59.85;
+    const length = Number.isFinite(active.duration) ? active.duration : 83.87;
     const slider = $("#seek");
     slider.max = String(length);
     slider.value = String(active.currentTime || 0);
@@ -318,21 +404,27 @@
     $("#now").textContent = clock(songInPoint + active.currentTime);
     $("#length").textContent = clock(songInPoint + length);
     $("#music-error").hidden = !active.error;
+    syncLyric();
   }
 
-  function showFinale() {
-    busy = false;
+  function showFinale(entering = false) {
+    busy = entering;
+    card.classList.remove("leaving-quiz", "lock-focus");
     card.dataset.view = "final";
-    const screen = make("section", "finale screen");
-    screen.setAttribute("aria-labelledby", "final-code");
-    screen.innerHTML = '<p class="code-label">Код от твоего замочка</p><h1 class="final-code" id="final-code" tabindex="-1"></h1><figure class="polaroid"><img class="portrait" src="./assets/polaroid.webp" width="960" height="1280" alt="Мы смеёмся вдвоём на солнечной осенней улице"><figcaption class="player" id="music-player"><div class="track"><div><h2>Холод</h2><p class="artist">shadowraze</p></div><span class="equalizer" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div><input class="seek" id="seek" type="range" min="0" max="60" step="0.1" value="0" aria-label="Позиция в треке Холод"><div class="times" aria-hidden="true"><span id="now">1:04</span><span id="length"></span></div><div class="transport"><button class="play" id="play-track" type="button" aria-label="Слушать «Холод»"><i class="play-icon" aria-hidden="true"></i></button></div><p id="music-error" role="status" hidden>Музыка не загрузилась. Тыкни на воспроизведение ещё раз.</p></figcaption></figure>';
-    $(".final-code", screen).textContent = code;
-    screen.append(button("Пройти ещё раз", "replay", () => {
+    if (entering) card.dataset.ending = "flight";
+    else delete card.dataset.ending;
+    document.documentElement.classList.toggle("in-flight", entering);
+    const screen = $("#finale-template").content.firstElementChild.cloneNode(true);
+    $(".final-lock-slot", screen).append(lockHolder);
+    $(".polaroid", screen).inert = entering;
+    $(".replay", screen).disabled = entering;
+    $(".replay", screen).addEventListener("click", () => {
+      if (busy) return;
       try { sessionStorage.removeItem(progressKey); } catch {}
       player.reset();
       announcement.textContent = "";
       welcome();
-    }));
+    });
     page.replaceChildren(screen);
     $("#play-track").addEventListener("click", () => player.toggle(true));
     $("#seek").addEventListener("input", event => {
@@ -342,21 +434,82 @@
       }
     });
     updatePlayer();
-    focusTop($("#final-code"));
+    if (entering) window.scrollTo(0, 0);
+    else focusTop($("#final-title"));
   }
 
+  // Both legs move the original lock. Its resting slot stays in the layout
+  // while the holder is transformed between viewport-space rectangles.
+  function transformTo(rect, slot) {
+    if (!slot.width || !slot.height) return "none";
+    const x = rect.left + rect.width / 2 - slot.left - slot.width / 2;
+    const y = rect.top + rect.height / 2 - slot.top - slot.height / 2;
+    return "translate(" + x + "px," + y + "px) scale(" + rect.width / slot.width + ")";
+  }
+
+  async function moveLock(from, to, duration) {
+    if (motion.matches) return;
+    lockHolder.style.transition = "none";
+    lockHolder.style.transform = from;
+    lockHolder.getBoundingClientRect();
+    lockHolder.style.transition = "transform " + duration + "ms cubic-bezier(.36,.01,.2,1)";
+    lockHolder.style.transform = to;
+    await wait(duration);
+    lockHolder.style.removeProperty("transition");
+  }
+
+  async function flyIntoFinale() {
+    const from = lockHolder.getBoundingClientRect();
+    const landscape = valley.getBoundingClientRect();
+    showFinale(true);
+    const slot = $(".final-lock-slot").getBoundingClientRect();
+    const frame = card.getBoundingClientRect();
+    const viewport = window.visualViewport;
+    const height = viewport?.height || window.innerHeight;
+    const ratio = 84 / 96;
+    const width = Math.min(frame.width * 0.92, height * 0.79 / ratio);
+    const peak = {
+      width, height: width * ratio,
+      left: frame.left + (frame.width - width) / 2,
+      top: (viewport?.offsetTop || 0) + (height - width * ratio) / 2
+    };
+    valley.style.setProperty("--launch-top", landscape.top - frame.top + "px");
+    valley.style.setProperty("--launch-height", landscape.height + "px");
+    valley.classList.add("scene-zoom");
+    const center = transformTo(peak, slot);
+    await moveLock(transformTo(from, slot), center, 1250);
+    card.dataset.ending = "digits";
+    await beat(200);
+    await roll(2, 1150);
+    await beat(260);
+    updateLock(true);
+    announcement.textContent = "Замочек открылся. Код 2, 4, 7.";
+    await beat(840);
+    card.dataset.ending = "label";
+    await beat(300);
+    card.dataset.ending = "landing";
+    await moveLock(center, "none", 1350);
+    lockHolder.style.removeProperty("transform");
+    delete card.dataset.ending;
+    document.documentElement.classList.remove("in-flight");
+    $(".polaroid").inert = false;
+    $(".replay").disabled = false;
+    busy = false;
+    $("#final-title").focus({ preventScroll:true });
+  }
   sound.addEventListener("click", () => player.toggle(player.phase === "finale" || card.dataset.view === "final"));
+  document.addEventListener("visibilitychange", updatePlayer);
   document.addEventListener("click", event => {
     if (card.dataset.view === "quiz" && player.phase === "idle" && !sound.contains(event.target)) player.startAmbient();
   }, true);
   document.addEventListener("pointerdown", event => {
-    if (motion.matches || !event.isPrimary) return;
+    if (motion.matches || !event.isPrimary || !kiss.hidden) return;
     const heart = make("i", "tap-heart", "♥");
     heart.setAttribute("aria-hidden", "true");
     heart.style.setProperty("--x", event.clientX + "px");
     heart.style.setProperty("--y", event.clientY + "px");
     heart.style.setProperty("--dx", (Math.random() * 22 - 11) + "px");
-    (note.open ? note : document.body).append(heart);
+    document.body.append(heart);
     setTimeout(() => heart.remove(), 660);
   }, { passive: true });
 
