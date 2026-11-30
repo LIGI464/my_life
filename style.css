@@ -227,8 +227,9 @@ h1 em { font-weight:normal; color:#a64b67; }
 .postcard[data-view="final"] .paper { position:relative; z-index:1; }
 .finale { align-items:center; text-align:center; padding:16px 0 3px; }
 .final-keepsake { display:flex; flex-direction:column; align-items:center; width:100%; min-height:calc(100vh - 53px); min-height:calc(100svh - 53px); }
-.final-keepsake .code-label { font:650 clamp(.93rem,4vw,1.08rem)/1.35 var(--mono); margin:0 0 8px; letter-spacing:.005em; transition:opacity .86s,transform .86s; }
-.final-lock-slot { position:relative; z-index:2; width:clamp(151px,43vw,198px); aspect-ratio:96/84; margin:0 auto 9px; }
+.final-keepsake .code-label { font:650 clamp(.93rem,4vw,1.08rem)/1.35 var(--mono); margin:0; letter-spacing:.005em; transition:opacity .86s,transform .86s; }
+/* Leave room for the open shackle, which swings above the lock artwork. */
+.final-lock-slot { position:relative; z-index:2; width:clamp(151px,43vw,198px); aspect-ratio:96/84; margin:clamp(38px,10.5vw,49px) auto 9px; }
 .postcard[data-view="final"] .floating-lock { width:100%; margin:0; transition:none; animation:none; transform-origin:center; }
 .postcard[data-view="final"] .floating-lock::before { content:""; position:absolute; inset:6% -10% -4%; border-radius:50%; background:radial-gradient(ellipse,#ffc2dd8c,transparent 68%); pointer-events:none; }
 .postcard[data-view="final"] .reel b { font-size:clamp(21px,5.8vw,28px); }
